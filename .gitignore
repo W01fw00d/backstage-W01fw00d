@@ -55,4 +55,9 @@ e2e-test-report/
 # Cache
 .cache/
 
-notes.txt
+notes.md
+
+# AI Agents
+.Agents
+.junie
+skills-lock.json
