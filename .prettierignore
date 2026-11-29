@@ -2,3 +2,8 @@ dist
 dist-types
 coverage
 .vscode
+
+# AI Agents
+.Agents
+.junie
+skills-lock.json
