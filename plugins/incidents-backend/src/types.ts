@@ -39,4 +39,5 @@ export interface CreateIncidentRequest {
 export interface UpdateIncidentRequest {
   assigneeRef?: string | null;
   status?: IncidentStatus;
+  expectedStatus?: IncidentStatus;
 }

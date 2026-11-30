@@ -31,10 +31,13 @@ export async function createRouter({
     severity: z.enum(INCIDENT_SEVERITIES),
   });
 
-  const updateIncidentSchema = z.object({
-    assigneeRef: z.string().min(1).nullable().optional(),
-    status: z.enum(INCIDENT_STATUSES).optional(),
-  }).strict();
+  const updateIncidentSchema = z
+    .object({
+      assigneeRef: z.string().min(1).nullable().optional(),
+      status: z.enum(INCIDENT_STATUSES).optional(),
+      expectedStatus: z.enum(INCIDENT_STATUSES).optional(),
+    })
+    .strict();
 
   const listIncidentSchema = z.object({
     status: z.enum(INCIDENT_STATUSES).optional(),

@@ -94,6 +94,33 @@ describe('IncidentStore', () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('rejects a stale status update', async () => {
+    const knex = await databases.init('SQLITE_3');
+    await migrateIncidentDatabase(knex);
+    const store = new IncidentStore(knex);
+    const created = await store.create(
+      {
+        componentRef: 'component:default/payments',
+        title: 'Payment requests failing',
+        description: 'Checkout requests return 500 responses.',
+        severity: 'High',
+      },
+      'user:default/alice',
+    );
+
+    await store.update(created.id, {
+      status: 'Acknowledged',
+      expectedStatus: 'Open',
+    });
+
+    await expect(
+      store.update(created.id, {
+        status: 'Resolved',
+        expectedStatus: 'Open',
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+
   it('returns a not-found error for an unknown incident', async () => {
     const knex = await databases.init('SQLITE_3');
     await migrateIncidentDatabase(knex);

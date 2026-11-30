@@ -135,6 +135,15 @@ export class IncidentStore {
       }
 
       const nextStatus = input.status ?? row.status;
+      if (
+        input.status &&
+        input.expectedStatus &&
+        input.expectedStatus !== row.status
+      ) {
+        throw new ConflictError(
+          `Incident '${id}' changed from '${input.expectedStatus}' to '${row.status}'`,
+        );
+      }
       if (input.status && !this.isValidTransition(row.status, input.status)) {
         throw new ConflictError(
           `Invalid incident status transition '${row.status} -> ${input.status}'`,
