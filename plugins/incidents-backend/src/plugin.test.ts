@@ -7,6 +7,7 @@ import { incidentsPlugin } from './plugin';
 import { incidentStoreServiceRef } from './services/IncidentStore';
 import request from 'supertest';
 import type { Incident } from './types';
+import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 
 const incident: Incident = {
   id: '123',
@@ -26,6 +27,28 @@ describe('plugin', () => {
     const { server } = await startTestBackend({
       features: [
         incidentsPlugin,
+        catalogServiceMock.factory({
+          entities: [
+            {
+              apiVersion: 'backstage.io/v1alpha1',
+              kind: 'Component',
+              metadata: {
+                name: 'payments',
+                namespace: 'default',
+              },
+              spec: { type: 'service', owner: 'guests' },
+            },
+            {
+              apiVersion: 'backstage.io/v1alpha1',
+              kind: 'User',
+              metadata: {
+                name: 'bob',
+                namespace: 'default',
+              },
+              spec: { profile: { displayName: 'Bob' } },
+            },
+          ],
+        }),
         createServiceFactory({
           service: incidentStoreServiceRef,
           deps: {},

@@ -1,5 +1,6 @@
 import { HttpAuthService } from '@backstage/backend-plugin-api';
-import { InputError } from '@backstage/errors';
+import { InputError, NotFoundError } from '@backstage/errors';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { z } from 'zod/v3';
 import express from 'express';
 import Router from 'express-promise-router';
@@ -9,9 +10,11 @@ import type { IncidentSeverity, IncidentStatus } from './types';
 export async function createRouter({
   httpAuth,
   incidentStore,
+  catalog,
 }: {
   httpAuth: HttpAuthService;
   incidentStore: typeof incidentStoreServiceRef.T;
+  catalog: typeof catalogServiceRef.T;
 }): Promise<express.Router> {
   const router = Router();
   router.use(express.json());
@@ -26,7 +29,7 @@ export async function createRouter({
   const updateIncidentSchema = z.object({
     assigneeRef: z.string().min(1).nullable().optional(),
     status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
-  });
+  }).strict();
 
   const listIncidentSchema = z.object({
     status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
@@ -44,6 +47,16 @@ export async function createRouter({
     }
 
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const component = await catalog.getEntityByRef(
+      parsed.data.componentRef,
+      { credentials },
+    );
+    if (!component || component.kind !== 'Component') {
+      throw new NotFoundError(
+        `Component '${parsed.data.componentRef}' not found`,
+      );
+    }
+
     const result = await incidentStore.create(
       parsed.data,
       credentials.principal.userEntityRef,
@@ -84,7 +97,19 @@ export async function createRouter({
       throw new InputError(parsed.error.toString());
     }
 
-    await httpAuth.credentials(req, { allow: ['user'] });
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    if (parsed.data.assigneeRef) {
+      const assignee = await catalog.getEntityByRef(
+        parsed.data.assigneeRef,
+        { credentials },
+      );
+      if (!assignee || assignee.kind !== 'User') {
+        throw new NotFoundError(
+          `User '${parsed.data.assigneeRef}' not found`,
+        );
+      }
+    }
+
     res.json(await incidentStore.update(req.params.id, parsed.data));
   });
 

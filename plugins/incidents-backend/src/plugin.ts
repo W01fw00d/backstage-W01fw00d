@@ -4,6 +4,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import { createRouter } from './router';
 import { incidentStoreServiceRef } from './services/IncidentStore';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 
 /**
  * incidentsPlugin backend plugin
@@ -18,12 +19,14 @@ export const incidentsPlugin = createBackendPlugin({
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
         incidentStore: incidentStoreServiceRef,
+        catalog: catalogServiceRef,
       },
-      async init({ httpAuth, httpRouter, incidentStore }) {
+      async init({ httpAuth, httpRouter, incidentStore, catalog }) {
         httpRouter.use(
           await createRouter({
             httpAuth,
             incidentStore,
+            catalog,
           }),
         );
       },

@@ -9,6 +9,7 @@ import request from 'supertest';
 import { createRouter } from './router';
 import { incidentStoreServiceRef } from './services/IncidentStore';
 import type { Incident } from './types';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 
 const mockIncident: Incident = {
   id: '123',
@@ -26,6 +27,7 @@ const mockIncident: Incident = {
 describe('createRouter', () => {
   let app: express.Express;
   let incidentStore: jest.Mocked<typeof incidentStoreServiceRef.T>;
+  let catalog: jest.Mocked<typeof catalogServiceRef.T>;
 
   beforeEach(async () => {
     incidentStore = {
@@ -33,9 +35,19 @@ describe('createRouter', () => {
       list: jest.fn(),
       update: jest.fn(),
     };
+    catalog = {
+      getEntityByRef: jest.fn().mockImplementation(async entityRef => ({
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: entityRef.startsWith('component:')
+          ? 'Component'
+          : 'User',
+        metadata: { name: 'test' },
+      })),
+    } as unknown as jest.Mocked<typeof catalogServiceRef.T>;
     const router = await createRouter({
       httpAuth: mockServices.httpAuth(),
       incidentStore,
+      catalog,
     });
     app = express();
     app.use(router);
@@ -121,5 +133,26 @@ describe('createRouter', () => {
       });
 
     expect(response.status).toBe(401);
+  });
+
+  it('rejects an unknown Component reference', async () => {
+    catalog.getEntityByRef.mockResolvedValue(undefined);
+
+    const response = await request(app).post('/incidents').send({
+      componentRef: 'component:default/missing',
+      title: 'Payment requests failing',
+      description: 'Checkout requests return 500 responses.',
+      severity: 'High',
+    });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects immutable fields in an update', async () => {
+    const response = await request(app)
+      .patch('/incidents/123')
+      .send({ title: 'Changed title' });
+
+    expect(response.status).toBe(400);
   });
 });
