@@ -3,7 +3,6 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import { createRouter } from './router';
-import { todoListServiceRef } from './services/TodoListService';
 import { incidentStoreServiceRef } from './services/IncidentStore';
 
 /**
@@ -18,14 +17,13 @@ export const incidentsPlugin = createBackendPlugin({
       deps: {
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
-        todoList: todoListServiceRef,
         incidentStore: incidentStoreServiceRef,
       },
-      async init({ httpAuth, httpRouter, todoList }) {
+      async init({ httpAuth, httpRouter, incidentStore }) {
         httpRouter.use(
           await createRouter({
             httpAuth,
-            todoList,
+            incidentStore,
           }),
         );
       },

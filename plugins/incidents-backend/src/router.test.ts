@@ -7,59 +7,117 @@ import express from 'express';
 import request from 'supertest';
 
 import { createRouter } from './router';
-import { todoListServiceRef } from './services/TodoListService';
+import { incidentStoreServiceRef } from './services/IncidentStore';
+import type { Incident } from './types';
 
-const mockTodoItem = {
-  title: 'Do the thing',
+const mockIncident: Incident = {
   id: '123',
-  createdBy: mockCredentials.user().principal.userEntityRef,
+  componentRef: 'component:default/payments',
+  assigneeRef: null,
+  status: 'Open',
+  reporterRef: mockCredentials.user().principal.userEntityRef,
+  title: 'Payment requests failing',
+  description: 'Checkout requests return 500 responses.',
+  severity: 'High',
   createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
 };
 
-// TEMPLATE NOTE:
-// Testing the router directly allows you to write a unit test that mocks the provided options.
 describe('createRouter', () => {
   let app: express.Express;
-  let todoList: jest.Mocked<typeof todoListServiceRef.T>;
+  let incidentStore: jest.Mocked<typeof incidentStoreServiceRef.T>;
 
   beforeEach(async () => {
-    todoList = {
-      createTodo: jest.fn(),
-      listTodos: jest.fn(),
-      getTodo: jest.fn(),
+    incidentStore = {
+      create: jest.fn(),
+      list: jest.fn(),
+      update: jest.fn(),
     };
     const router = await createRouter({
       httpAuth: mockServices.httpAuth(),
-      todoList,
+      incidentStore,
     });
     app = express();
     app.use(router);
     app.use(mockErrorHandler());
   });
 
-  it('should create a TODO', async () => {
-    todoList.createTodo.mockResolvedValue(mockTodoItem);
+  it('creates an incident for the authenticated reporter', async () => {
+    incidentStore.create.mockResolvedValue(mockIncident);
 
-    const response = await request(app).post('/todos').send({
-      title: 'Do the thing',
+    const response = await request(app).post('/incidents').send({
+      componentRef: 'component:default/payments',
+      title: 'Payment requests failing',
+      description: 'Checkout requests return 500 responses.',
+      severity: 'High',
     });
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual(mockTodoItem);
+    expect(response.body).toEqual(mockIncident);
+    expect(incidentStore.create).toHaveBeenCalledWith(
+      {
+        componentRef: 'component:default/payments',
+        title: 'Payment requests failing',
+        description: 'Checkout requests return 500 responses.',
+        severity: 'High',
+      },
+      mockCredentials.user().principal.userEntityRef,
+    );
   });
 
-  it('should not allow unauthenticated requests to create a TODO', async () => {
-    todoList.createTodo.mockResolvedValue(mockTodoItem);
+  it('lists incidents with bounded pagination', async () => {
+    incidentStore.list.mockResolvedValue({
+      items: [mockIncident],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
 
-    // TEMPLATE NOTE:
-    // The HttpAuth mock service considers all requests to be authenticated as a
-    // mock user by default. In order to test other cases we need to explicitly
-    // pass an authorization header with mock credentials.
     const response = await request(app)
-      .post('/todos')
+      .get('/incidents')
+      .query({ status: 'Open', severity: 'High', limit: '20' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      items: [mockIncident],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(incidentStore.list).toHaveBeenCalledWith({
+      status: 'Open',
+      severity: 'High',
+      limit: 20,
+      offset: 0,
+    });
+  });
+
+  it('updates incident assignment', async () => {
+    incidentStore.update.mockResolvedValue({
+      ...mockIncident,
+      assigneeRef: 'user:default/bob',
+    });
+
+    const response = await request(app)
+      .patch('/incidents/123')
+      .send({ assigneeRef: 'user:default/bob' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.assigneeRef).toBe('user:default/bob');
+    expect(incidentStore.update).toHaveBeenCalledWith('123', {
+      assigneeRef: 'user:default/bob',
+    });
+  });
+
+  it('does not allow unauthenticated incident creation', async () => {
+    const response = await request(app)
+      .post('/incidents')
       .set('Authorization', mockCredentials.none.header())
       .send({
-        title: 'Do the thing',
+        componentRef: 'component:default/payments',
+        title: 'Payment requests failing',
+        description: 'Checkout requests return 500 responses.',
+        severity: 'High',
       });
 
     expect(response.status).toBe(401);

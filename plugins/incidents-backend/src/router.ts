@@ -3,48 +3,89 @@ import { InputError } from '@backstage/errors';
 import { z } from 'zod/v3';
 import express from 'express';
 import Router from 'express-promise-router';
-import { todoListServiceRef } from './services/TodoListService';
+import { incidentStoreServiceRef } from './services/IncidentStore';
+import type { IncidentSeverity, IncidentStatus } from './types';
 
 export async function createRouter({
   httpAuth,
-  todoList,
+  incidentStore,
 }: {
   httpAuth: HttpAuthService;
-  todoList: typeof todoListServiceRef.T;
+  incidentStore: typeof incidentStoreServiceRef.T;
 }): Promise<express.Router> {
   const router = Router();
   router.use(express.json());
 
-  // TEMPLATE NOTE:
-  // Zod is a powerful library for data validation and recommended in particular
-  // for user-defined schemas. In this case we use it for input validation too.
-  //
-  // If you want to define a schema for your API we recommend using Backstage's
-  // OpenAPI tooling: https://backstage.io/docs/next/openapi/01-getting-started
-  const todoSchema = z.object({
-    title: z.string(),
-    entityRef: z.string().optional(),
+  const createIncidentSchema = z.object({
+    componentRef: z.string().min(1),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    severity: z.enum(['Low', 'Medium', 'High', 'Critical']),
   });
 
-  router.post('/todos', async (req, res) => {
-    const parsed = todoSchema.safeParse(req.body);
+  const updateIncidentSchema = z.object({
+    assigneeRef: z.string().min(1).nullable().optional(),
+    status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
+  });
+
+  const listIncidentSchema = z.object({
+    status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
+    severity: z.enum(['Low', 'Medium', 'High', 'Critical']).optional(),
+    componentRef: z.string().min(1).optional(),
+    assigneeRef: z.string().min(1).optional(),
+    limit: z.coerce.number().int().positive().max(100).optional(),
+    offset: z.coerce.number().int().nonnegative().optional(),
+  });
+
+  router.post('/incidents', async (req, res) => {
+    const parsed = createIncidentSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
     }
 
-    const result = await todoList.createTodo(parsed.data, {
-      credentials: await httpAuth.credentials(req, { allow: ['user'] }),
-    });
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const result = await incidentStore.create(
+      parsed.data,
+      credentials.principal.userEntityRef,
+    );
 
     res.status(201).json(result);
   });
 
-  router.get('/todos', async (_req, res) => {
-    res.json(await todoList.listTodos());
+  router.get('/incidents', async (req, res) => {
+    const parsed = listIncidentSchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+
+    const filters = {
+      ...(parsed.data.status
+        ? { status: parsed.data.status as IncidentStatus }
+        : {}),
+      ...(parsed.data.severity
+        ? { severity: parsed.data.severity as IncidentSeverity }
+        : {}),
+      ...(parsed.data.componentRef
+        ? { componentRef: parsed.data.componentRef }
+        : {}),
+      ...(parsed.data.assigneeRef
+        ? { assigneeRef: parsed.data.assigneeRef }
+        : {}),
+      ...(parsed.data.limit ? { limit: parsed.data.limit } : {}),
+      offset: parsed.data.offset ?? 0,
+    };
+
+    res.json(await incidentStore.list(filters));
   });
 
-  router.get('/todos/:id', async (req, res) => {
-    res.json(await todoList.getTodo({ id: req.params.id }));
+  router.patch('/incidents/:id', async (req, res) => {
+    const parsed = updateIncidentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+
+    await httpAuth.credentials(req, { allow: ['user'] });
+    res.json(await incidentStore.update(req.params.id, parsed.data));
   });
 
   return router;
