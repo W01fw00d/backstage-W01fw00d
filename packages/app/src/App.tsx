@@ -1,5 +1,6 @@
 import { createApp } from '@backstage/frontend-defaults';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
+import incidentsPlugin from '@internal/backstage-plugin-incidents';
 
 import { navModule } from './modules/nav';
 import { homeModule } from './modules/home';
@@ -29,6 +30,7 @@ const signInPage = SignInPageBlueprint.make({
 export default createApp({
   features: [
     catalogPlugin,
+    incidentsPlugin,
     navModule,
     homeModule,
     createFrontendModule({
