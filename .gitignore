@@ -34,6 +34,7 @@ node_modules/
 dist
 dist-types
 packages/backend/data/
+*.sqlite
 
 # Temporary change files created by Vim
 *.swp
@@ -62,6 +63,3 @@ notes.md
 .Agents
 .junie
 skills-lock.json
-
-# mock
-mock-requests

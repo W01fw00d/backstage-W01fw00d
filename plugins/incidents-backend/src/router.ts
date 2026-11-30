@@ -1,50 +1,113 @@
 import { HttpAuthService } from '@backstage/backend-plugin-api';
-import { InputError } from '@backstage/errors';
+import { InputError, NotFoundError } from '@backstage/errors';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { z } from 'zod/v3';
 import express from 'express';
 import Router from 'express-promise-router';
-import { todoListServiceRef } from './services/TodoListService';
+import { INCIDENT_SEVERITIES, INCIDENT_STATUSES } from './constants';
+import { incidentStoreServiceRef } from './services/IncidentStore';
+
+const INCIDENTS_PATH = '/incidents';
+
+const listIncidentSchema = z.object({
+  status: z.enum(INCIDENT_STATUSES).optional(),
+  severity: z.enum(INCIDENT_SEVERITIES).optional(),
+  componentRef: z.string().min(1).optional(),
+  assigneeRef: z.string().min(1).optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
+});
+
+function toIncidentListFilters(
+  query: z.infer<typeof listIncidentSchema>,
+) {
+  return {
+    ...query,
+    offset: query.offset ?? 0,
+  };
+}
 
 export async function createRouter({
   httpAuth,
-  todoList,
+  incidentStore,
+  catalog,
 }: {
   httpAuth: HttpAuthService;
-  todoList: typeof todoListServiceRef.T;
+  incidentStore: typeof incidentStoreServiceRef.T;
+  catalog: typeof catalogServiceRef.T;
 }): Promise<express.Router> {
   const router = Router();
   router.use(express.json());
 
-  // TEMPLATE NOTE:
-  // Zod is a powerful library for data validation and recommended in particular
-  // for user-defined schemas. In this case we use it for input validation too.
-  //
-  // If you want to define a schema for your API we recommend using Backstage's
-  // OpenAPI tooling: https://backstage.io/docs/next/openapi/01-getting-started
-  const todoSchema = z.object({
-    title: z.string(),
-    entityRef: z.string().optional(),
+  const createIncidentSchema = z.object({
+    componentRef: z.string().min(1),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    severity: z.enum(INCIDENT_SEVERITIES),
   });
 
-  router.post('/todos', async (req, res) => {
-    const parsed = todoSchema.safeParse(req.body);
+  const updateIncidentSchema = z
+    .object({
+      assigneeRef: z.string().min(1).nullable().optional(),
+      status: z.enum(INCIDENT_STATUSES).optional(),
+      expectedStatus: z.enum(INCIDENT_STATUSES).optional(),
+    })
+    .strict();
+
+  router.post(INCIDENTS_PATH, async (req, res) => {
+    const parsed = createIncidentSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
     }
 
-    const result = await todoList.createTodo(parsed.data, {
-      credentials: await httpAuth.credentials(req, { allow: ['user'] }),
-    });
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const component = await catalog.getEntityByRef(
+      parsed.data.componentRef,
+      { credentials },
+    );
+    if (!component || component.kind !== 'Component') {
+      throw new NotFoundError(
+        `Component '${parsed.data.componentRef}' not found`,
+      );
+    }
+
+    const result = await incidentStore.create(
+      parsed.data,
+      credentials.principal.userEntityRef,
+    );
 
     res.status(201).json(result);
   });
 
-  router.get('/todos', async (_req, res) => {
-    res.json(await todoList.listTodos());
+  router.get(INCIDENTS_PATH, async (req, res) => {
+    const parsed = listIncidentSchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+
+    res.json(await incidentStore.list(toIncidentListFilters(parsed.data)));
   });
 
-  router.get('/todos/:id', async (req, res) => {
-    res.json(await todoList.getTodo({ id: req.params.id }));
+  router.patch(`${INCIDENTS_PATH}/:id`, async (req, res) => {
+    const parsed = updateIncidentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    if (parsed.data.assigneeRef) {
+      const assignee = await catalog.getEntityByRef(
+        parsed.data.assigneeRef,
+        { credentials },
+      );
+      if (!assignee || assignee.kind !== 'User') {
+        throw new NotFoundError(
+          `User '${parsed.data.assigneeRef}' not found`,
+        );
+      }
+    }
+
+    res.json(await incidentStore.update(req.params.id, parsed.data));
   });
 
   return router;

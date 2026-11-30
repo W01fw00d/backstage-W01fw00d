@@ -9,19 +9,18 @@ import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 // Start up the backend by running `yarn start` in the package directory.
 // Once it's up and running, try out the following requests:
 //
-// Create a new todo item, standalone or for the sample component:
+// Create a new incident for the sample component:
 //
-//   curl http://localhost:7007/api/incidents/todos -H 'Content-Type: application/json' -d '{"title": "My Todo"}'
-//   curl http://localhost:7007/api/incidents/todos -H 'Content-Type: application/json' -d '{"title": "My Todo", "entityRef": "component:default/sample"}'
+//   curl http://localhost:7007/api/incidents/incidents -H 'Content-Type: application/json' -d '{"componentRef":"component:default/sample","title":"Checkout failing","description":"Checkout requests return 500 responses.","severity":"High"}'
 //
-// List TODOs:
+// List incidents:
 //
-//   curl http://localhost:7007/api/incidents/todos
+//   curl 'http://localhost:7007/api/incidents/incidents?status=Open&severity=High'
 //
 // Explicitly make an unauthenticated request, or with service auth:
 //
-//   curl http://localhost:7007/api/incidents/todos -H 'Authorization: Bearer mock-none-token'
-//   curl http://localhost:7007/api/incidents/todos -H 'Authorization: Bearer mock-service-token'
+//   curl http://localhost:7007/api/incidents/incidents -H 'Authorization: Bearer mock-none-token'
+//   curl http://localhost:7007/api/incidents/incidents -H 'Authorization: Bearer mock-service-token'
 
 const backend = createBackend();
 
@@ -49,6 +48,18 @@ backend.add(
         },
         spec: {
           type: 'service',
+        },
+      },
+      {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'User',
+        metadata: {
+          name: 'sample-user',
+        },
+        spec: {
+          profile: {
+            displayName: 'Sample User',
+          },
         },
       },
     ],
