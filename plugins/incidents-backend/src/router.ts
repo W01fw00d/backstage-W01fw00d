@@ -5,7 +5,12 @@ import { z } from 'zod/v3';
 import express from 'express';
 import Router from 'express-promise-router';
 import { incidentStoreServiceRef } from './services/IncidentStore';
-import type { IncidentSeverity, IncidentStatus } from './types';
+import {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
+  type IncidentSeverity,
+  type IncidentStatus,
+} from './types';
 
 export async function createRouter({
   httpAuth,
@@ -23,17 +28,17 @@ export async function createRouter({
     componentRef: z.string().min(1),
     title: z.string().min(1),
     description: z.string().min(1),
-    severity: z.enum(['Low', 'Medium', 'High', 'Critical']),
+    severity: z.enum(INCIDENT_SEVERITIES),
   });
 
   const updateIncidentSchema = z.object({
     assigneeRef: z.string().min(1).nullable().optional(),
-    status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
+    status: z.enum(INCIDENT_STATUSES).optional(),
   }).strict();
 
   const listIncidentSchema = z.object({
-    status: z.enum(['Open', 'Acknowledged', 'Resolved']).optional(),
-    severity: z.enum(['Low', 'Medium', 'High', 'Critical']).optional(),
+    status: z.enum(INCIDENT_STATUSES).optional(),
+    severity: z.enum(INCIDENT_SEVERITIES).optional(),
     componentRef: z.string().min(1).optional(),
     assigneeRef: z.string().min(1).optional(),
     limit: z.coerce.number().int().positive().max(100).optional(),

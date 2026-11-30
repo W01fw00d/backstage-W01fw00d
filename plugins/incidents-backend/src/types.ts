@@ -1,6 +1,13 @@
-export type IncidentStatus = 'Open' | 'Acknowledged' | 'Resolved';
+export const INCIDENT_STATUSES = ['Open', 'Acknowledged', 'Resolved'] as const;
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
-export type IncidentSeverity = 'Low' | 'Medium' | 'High' | 'Critical';
+export const INCIDENT_SEVERITIES = [
+  'Low',
+  'Medium',
+  'High',
+  'Critical',
+] as const;
+export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 
 export interface Incident {
   id: string;
