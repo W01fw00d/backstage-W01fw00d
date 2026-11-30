@@ -58,14 +58,19 @@ app:
               width: 12
               height: 2
               deletable: false
-            - component: GettingStarted
+            - component: LocalInstanceInfo
               column: 0
               row: 1
+              width: 12
+              height: 4
+            - component: GettingStarted
+              column: 0
+              row: 2
               width: 4
               height: 11
             - component: HomePageStarredEntities
               column: 4
-              row: 2
+              row: 3
               width: 4
               height: 4
             - component: HomePageToolkit
