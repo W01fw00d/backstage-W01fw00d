@@ -10,9 +10,9 @@ app:
     # The catalog is mounted at /catalog by default but is overridden here to
     # serve as the root page. To switch to the Home page, comment out the
     # catalog path override and uncomment the path override under page:home below.
-    - page:catalog:
-        config:
-          path: /
+    # - page:catalog:
+    #    config:
+    #      path: /
 
     # Visit tracking records which pages users navigate to and is disabled by default.
     # Enable it to populate the Most Visited and Recently Visited widgets on the Home page.
@@ -50,7 +50,7 @@ app:
               timeZone: Asia/Tokyo
     - page:home:
         config:
-          # path: /
+          path: /
           defaultConfig:
             - component: HomePageSearchBar
               column: 0
@@ -68,24 +68,19 @@ app:
               row: 2
               width: 4
               height: 4
-            - component: HomePageRandomJoke
-              column: 8
-              row: 2
-              width: 4
-              height: 4
             - component: HomePageToolkit
               column: 4
               row: 6
               width: 4
               height: 3
             - component: HomePageWorldClock
-              column: 8
+              column: 4
               row: 6
               width: 4
               height: 3
             - component: HomePageMostVisited
-              column: 4
-              row: 9
+              column: 8
+              row: 6
               width: 4
               height: 4
             - component: HomePageRecentlyVisited
@@ -121,7 +116,9 @@ backend:
   # The production database configuration is stored in app-config.production.yaml
   database:
     client: better-sqlite3
-    connection: ':memory:'
+    # connection: ':memory:'
+    connection:
+      directory: ./data
   # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
   actions:
     pluginSources:
@@ -159,6 +156,9 @@ techdocs:
     runIn: 'docker' # Alternatives - 'local'
   publisher:
     type: 'local' # Alternatives - 'googleGcs' or 'awsS3'. Read documentation for using alternatives.
+
+techRadar:
+  url: https://github.com/backstage/community-plugins/blob/main/workspaces/tech-radar/plugins/tech-radar-common/src/sampleTechRadarResponse.json
 
 auth:
   # see https://backstage.io/docs/auth/ to learn about auth providers

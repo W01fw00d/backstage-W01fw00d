@@ -33,6 +33,7 @@ node_modules/
 # Build output
 dist
 dist-types
+packages/backend/data/
 
 # Temporary change files created by Vim
 *.swp
@@ -55,4 +56,9 @@ e2e-test-report/
 # Cache
 .cache/
 
-notes.txt
+notes.md
+
+# AI Agents
+.Agents
+.junie
+skills-lock.json
