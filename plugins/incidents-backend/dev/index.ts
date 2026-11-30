@@ -50,6 +50,18 @@ backend.add(
           type: 'service',
         },
       },
+      {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'User',
+        metadata: {
+          name: 'sample-user',
+        },
+        spec: {
+          profile: {
+            displayName: 'Sample User',
+          },
+        },
+      },
     ],
   }),
 );
