@@ -1,6 +1,10 @@
 import { createDevApp } from '@backstage/frontend-dev-utils';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 
-import plugin from '../src';
+import { incidentsPlugin, page } from '../src/plugin';
 
-createDevApp({ features: [catalogPlugin, plugin] });
+const devPlugin = incidentsPlugin.withOverrides({
+  extensions: [page.override({ params: { path: '/' } })],
+});
+
+createDevApp({ features: [catalogPlugin, devPlugin] });

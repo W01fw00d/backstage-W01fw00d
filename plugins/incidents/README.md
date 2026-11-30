@@ -18,6 +18,8 @@ documentation](https://backstage.io/docs/frontend-system/building-plugins/index)
 You can also serve the plugin in isolation by running `yarn start` in the plugin directory.
 This method of serving the plugin provides quicker iteration speed and a faster startup and hot reloads.
 It is only meant for local development, and the setup for it can be found inside the [/dev](./dev) directory.
+In this isolated app, the incidents page is the home page at
+http://localhost:3000/. The workspace app continues to use `/incidents`.
 
 To use the isolated app with the workspace backend, start the backend with
 `yarn workspace backend start` and start this package in a second terminal with
