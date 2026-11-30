@@ -27,6 +27,7 @@
     "@backstage/frontend-plugin-api": "^0.18.2",
     "@backstage/theme": "^0.7.3",
     "@backstage/ui": "^0.19.0",
+    "@internal/backstage-plugin-incidents-backend": "0.1.0",
     "react-use": "^17.2.4"
   },
   "peerDependencies": {
