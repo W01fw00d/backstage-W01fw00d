@@ -30,6 +30,16 @@ interface IncidentRow {
   updated_at: string;
 }
 
+// Only these forward transitions are valid; all others are rejected.
+const validStatusTransitions: Record<
+  IncidentStatus,
+  readonly IncidentStatus[]
+> = {
+  Open: ['Acknowledged'],
+  Acknowledged: ['Resolved'],
+  Resolved: [],
+};
+
 export interface IncidentListFilters {
   status?: IncidentStatus;
   severity?: IncidentSeverity;
@@ -166,10 +176,7 @@ export class IncidentStore {
     current: IncidentStatus,
     next: IncidentStatus,
   ): boolean {
-    return (
-      (current === 'Open' && next === 'Acknowledged') ||
-      (current === 'Acknowledged' && next === 'Resolved')
-    );
+    return validStatusTransitions[current].includes(next);
   }
 
   private mapRow(row: IncidentRow): Incident {

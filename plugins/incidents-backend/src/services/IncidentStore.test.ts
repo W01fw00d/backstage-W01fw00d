@@ -70,11 +70,19 @@ describe('IncidentStore', () => {
     });
     expect(unchanged.updatedAt).toBe(assigned.updatedAt);
 
+    await expect(
+      store.update(created.id, { status: 'Resolved' }),
+    ).rejects.toBeInstanceOf(ConflictError);
+
     const acknowledged = await store.update(created.id, {
       status: 'Acknowledged',
     });
     expect(acknowledged.status).toBe('Acknowledged');
     expect(acknowledged.assigneeRef).toBe('user:default/bob');
+
+    await expect(
+      store.update(created.id, { status: 'Open' }),
+    ).rejects.toBeInstanceOf(ConflictError);
 
     const resolved = await store.update(created.id, {
       status: 'Resolved',
