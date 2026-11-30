@@ -1,0 +1,47 @@
+@baseUrl = http://localhost:7007/api/incidents
+@incidentId = {{createIncident.response.body.$.id}}
+
+# Start the standalone incidents backend with `yarn start` in
+# plugins/incidents-backend. Its mock auth accepts these requests without a token.
+
+### List incidents
+GET {{baseUrl}}/incidents
+
+### List incidents with filters and pagination
+GET {{baseUrl}}/incidents?status=Open&severity=High&componentRef=component:default/sample&assigneeRef=user:default/sample-user&limit=20&offset=0
+
+### Create an incident
+# @name createIncident
+POST {{baseUrl}}/incidents
+Content-Type: application/json
+
+{
+  "componentRef": "component:default/sample",
+  "title": "Checkout failing",
+  "description": "Checkout requests return 500 responses.",
+  "severity": "High"
+}
+
+### Assign the incident
+PATCH {{baseUrl}}/incidents/{{incidentId}}
+Content-Type: application/json
+
+{
+  "assigneeRef": "user:default/sample-user"
+}
+
+### Acknowledge the incident
+PATCH {{baseUrl}}/incidents/{{incidentId}}
+Content-Type: application/json
+
+{
+  "status": "Acknowledged"
+}
+
+### Resolve the incident
+PATCH {{baseUrl}}/incidents/{{incidentId}}
+Content-Type: application/json
+
+{
+  "status": "Resolved"
+}
