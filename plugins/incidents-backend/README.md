@@ -4,6 +4,13 @@ This backend plugin is registered in the workspace backend at
 `packages/backend/src/index.ts` and is installed through the workspace package
 dependency.
 
+## Database naming
+
+The incident database schema uses `snake_case` column names, while the
+TypeScript store and API DTOs use `camelCase` properties. Knex identifier and
+response hooks convert names between these conventions at the database
+boundary, so store queries and returned records stay in `camelCase`.
+
 ## Development
 
 Start the workspace backend with `yarn workspace backend start` to use it with

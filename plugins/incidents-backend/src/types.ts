@@ -1,12 +1,9 @@
-export const INCIDENT_STATUSES = ['Open', 'Acknowledged', 'Resolved'] as const;
-export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
+import type {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
+} from './constants';
 
-export const INCIDENT_SEVERITIES = [
-  'Low',
-  'Medium',
-  'High',
-  'Critical',
-] as const;
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 
 export interface Incident {

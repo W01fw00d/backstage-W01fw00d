@@ -7,37 +7,31 @@ import {
   createServiceRef,
 } from '@backstage/backend-plugin-api';
 import { Expand } from '@backstage/types';
+import {
+  INCIDENT_STATUS_ACKNOWLEDGED,
+  INCIDENT_STATUS_OPEN,
+  INCIDENT_STATUS_RESOLVED,
+  INCIDENTS_TABLE_NAME,
+} from '../constants';
 import { migrateIncidentDatabase } from '../migrations/20261130000000_create_incidents';
-import type {
-  CreateIncidentRequest,
-  Incident,
-  IncidentListResponse,
-  IncidentSeverity,
-  IncidentStatus,
-  UpdateIncidentRequest,
+import { installNameMappers } from './knexUtils';
+import {
+  type CreateIncidentRequest,
+  type Incident,
+  type IncidentListResponse,
+  type IncidentSeverity,
+  type IncidentStatus,
+  type UpdateIncidentRequest,
 } from '../types';
-
-interface IncidentRow {
-  id: string;
-  component_ref: string;
-  assignee_ref: string | null;
-  status: IncidentStatus;
-  reporter_ref: string;
-  title: string;
-  description: string;
-  severity: IncidentSeverity;
-  created_at: string;
-  updated_at: string;
-}
 
 // Only these forward transitions are valid; all others are rejected.
 const validStatusTransitions: Record<
   IncidentStatus,
   readonly IncidentStatus[]
 > = {
-  Open: ['Acknowledged'],
-  Acknowledged: ['Resolved'],
-  Resolved: [],
+  [INCIDENT_STATUS_OPEN]: [INCIDENT_STATUS_ACKNOWLEDGED],
+  [INCIDENT_STATUS_ACKNOWLEDGED]: [INCIDENT_STATUS_RESOLVED],
+  [INCIDENT_STATUS_RESOLVED]: [],
 };
 
 export interface IncidentListFilters {
@@ -50,7 +44,9 @@ export interface IncidentListFilters {
 }
 
 export class IncidentStore {
-  constructor(private readonly db: Knex) {}
+  constructor(private readonly db: Knex) {
+    installNameMappers(this.db);
+  }
 
   async create(
     input: CreateIncidentRequest,
@@ -61,7 +57,7 @@ export class IncidentStore {
       id: crypto.randomUUID(),
       componentRef: input.componentRef,
       assigneeRef: null,
-      status: 'Open',
+      status: INCIDENT_STATUS_OPEN,
       reporterRef,
       title: input.title,
       description: input.description,
@@ -70,18 +66,7 @@ export class IncidentStore {
       updatedAt: now,
     };
 
-    await this.db<IncidentRow>('incidents').insert({
-      id: incident.id,
-      component_ref: incident.componentRef,
-      assignee_ref: incident.assigneeRef,
-      status: incident.status,
-      reporter_ref: incident.reporterRef,
-      title: incident.title,
-      description: incident.description,
-      severity: incident.severity,
-      created_at: incident.createdAt,
-      updated_at: incident.updatedAt,
-    });
+    await this.db<Incident>(INCIDENTS_TABLE_NAME).insert(incident);
 
     return incident;
   }
@@ -89,7 +74,7 @@ export class IncidentStore {
   async list(filters: IncidentListFilters): Promise<IncidentListResponse> {
     const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
     const offset = Math.max(filters.offset ?? 0, 0);
-    let query = this.db<IncidentRow>('incidents');
+    let query = this.db<Incident>(INCIDENTS_TABLE_NAME);
 
     if (filters.status) {
       query = query.where('status', filters.status);
@@ -98,23 +83,23 @@ export class IncidentStore {
       query = query.where('severity', filters.severity);
     }
     if (filters.componentRef) {
-      query = query.where('component_ref', filters.componentRef);
+      query = query.where('componentRef', filters.componentRef);
     }
     if (filters.assigneeRef) {
-      query = query.where('assignee_ref', filters.assigneeRef);
+      query = query.where('assigneeRef', filters.assigneeRef);
     }
 
     const countRow = await query.clone().clearSelect().count<{ count: number }>(
       '* as count',
     ).first();
     const rows = await query
-      .orderBy('updated_at', 'desc')
+      .orderBy('updatedAt', 'desc')
       .orderBy('id', 'desc')
       .limit(limit)
       .offset(offset);
 
     return {
-      items: rows.map(row => this.mapRow(row)),
+      items: rows,
       total: Number(countRow?.count ?? 0),
       limit,
       offset,
@@ -126,7 +111,7 @@ export class IncidentStore {
     input: UpdateIncidentRequest,
   ): Promise<Incident> {
     return this.db.transaction(async transaction => {
-      const row = await transaction<IncidentRow>('incidents')
+      const row = await transaction<Incident>(INCIDENTS_TABLE_NAME)
         .where({ id })
         .forUpdate()
         .first();
@@ -151,33 +136,30 @@ export class IncidentStore {
       }
 
       const assigneeChanged =
-        input.assigneeRef !== undefined &&
-        input.assigneeRef !== row.assignee_ref;
+        input.assigneeRef !== undefined && input.assigneeRef !== row.assigneeRef;
       const statusChanged = input.status !== undefined && input.status !== row.status;
       if (!assigneeChanged && !statusChanged) {
-        return this.mapRow(row);
+        return row;
       }
 
       const updatedAt = new Date().toISOString();
-      const updatedCount = await transaction<IncidentRow>('incidents')
+      const updatedCount = await transaction<Incident>(INCIDENTS_TABLE_NAME)
         .where({ id, status: row.status })
         .update({
-          assignee_ref:
-            input.assigneeRef === undefined
-              ? row.assignee_ref
-              : input.assigneeRef,
+          assigneeRef:
+            input.assigneeRef === undefined ? row.assigneeRef : input.assigneeRef,
           status: nextStatus,
-          updated_at: updatedAt,
+          updatedAt,
         });
 
       if (updatedCount !== 1) {
         throw new ConflictError(`Incident '${id}' changed during update`);
       }
 
-      const updated = await transaction<IncidentRow>('incidents')
+      const updated = await transaction<Incident>(INCIDENTS_TABLE_NAME)
         .where({ id })
         .first();
-      return this.mapRow(updated!);
+      return updated!;
     });
   }
 
@@ -188,20 +170,6 @@ export class IncidentStore {
     return validStatusTransitions[current].includes(next);
   }
 
-  private mapRow(row: IncidentRow): Incident {
-    return {
-      id: row.id,
-      componentRef: row.component_ref,
-      assigneeRef: row.assignee_ref,
-      status: row.status,
-      reporterRef: row.reporter_ref,
-      title: row.title,
-      description: row.description,
-      severity: row.severity,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  }
 }
 
 export const incidentStoreServiceRef =

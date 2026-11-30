@@ -4,13 +4,14 @@ import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { z } from 'zod/v3';
 import express from 'express';
 import Router from 'express-promise-router';
+import { INCIDENT_SEVERITIES, INCIDENT_STATUSES } from './constants';
 import { incidentStoreServiceRef } from './services/IncidentStore';
 import {
-  INCIDENT_SEVERITIES,
-  INCIDENT_STATUSES,
   type IncidentSeverity,
   type IncidentStatus,
 } from './types';
+
+const INCIDENTS_PATH = '/incidents';
 
 export async function createRouter({
   httpAuth,
@@ -48,7 +49,7 @@ export async function createRouter({
     offset: z.coerce.number().int().nonnegative().optional(),
   });
 
-  router.post('/incidents', async (req, res) => {
+  router.post(INCIDENTS_PATH, async (req, res) => {
     const parsed = createIncidentSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
@@ -73,7 +74,7 @@ export async function createRouter({
     res.status(201).json(result);
   });
 
-  router.get('/incidents', async (req, res) => {
+  router.get(INCIDENTS_PATH, async (req, res) => {
     const parsed = listIncidentSchema.safeParse(req.query);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
@@ -99,7 +100,7 @@ export async function createRouter({
     res.json(await incidentStore.list(filters));
   });
 
-  router.patch('/incidents/:id', async (req, res) => {
+  router.patch(`${INCIDENTS_PATH}/:id`, async (req, res) => {
     const parsed = updateIncidentSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
