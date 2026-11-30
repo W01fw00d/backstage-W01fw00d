@@ -74,7 +74,13 @@ describe('createRouter', () => {
 
     const response = await request(app)
       .get('/incidents')
-      .query({ status: 'Open', severity: 'High', limit: '20' });
+      .query({
+        status: 'Open',
+        severity: 'High',
+        componentRef: 'component:default/payments',
+        assigneeRef: 'user:default/bob',
+        limit: '20',
+      });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -86,6 +92,8 @@ describe('createRouter', () => {
     expect(incidentStore.list).toHaveBeenCalledWith({
       status: 'Open',
       severity: 'High',
+      componentRef: 'component:default/payments',
+      assigneeRef: 'user:default/bob',
       limit: 20,
       offset: 0,
     });

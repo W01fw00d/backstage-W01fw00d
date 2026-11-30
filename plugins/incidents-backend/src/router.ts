@@ -6,12 +6,26 @@ import express from 'express';
 import Router from 'express-promise-router';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES } from './constants';
 import { incidentStoreServiceRef } from './services/IncidentStore';
-import {
-  type IncidentSeverity,
-  type IncidentStatus,
-} from './types';
 
 const INCIDENTS_PATH = '/incidents';
+
+const listIncidentSchema = z.object({
+  status: z.enum(INCIDENT_STATUSES).optional(),
+  severity: z.enum(INCIDENT_SEVERITIES).optional(),
+  componentRef: z.string().min(1).optional(),
+  assigneeRef: z.string().min(1).optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
+});
+
+function toIncidentListFilters(
+  query: z.infer<typeof listIncidentSchema>,
+) {
+  return {
+    ...query,
+    offset: query.offset ?? 0,
+  };
+}
 
 export async function createRouter({
   httpAuth,
@@ -39,15 +53,6 @@ export async function createRouter({
       expectedStatus: z.enum(INCIDENT_STATUSES).optional(),
     })
     .strict();
-
-  const listIncidentSchema = z.object({
-    status: z.enum(INCIDENT_STATUSES).optional(),
-    severity: z.enum(INCIDENT_SEVERITIES).optional(),
-    componentRef: z.string().min(1).optional(),
-    assigneeRef: z.string().min(1).optional(),
-    limit: z.coerce.number().int().positive().max(100).optional(),
-    offset: z.coerce.number().int().nonnegative().optional(),
-  });
 
   router.post(INCIDENTS_PATH, async (req, res) => {
     const parsed = createIncidentSchema.safeParse(req.body);
@@ -80,24 +85,7 @@ export async function createRouter({
       throw new InputError(parsed.error.toString());
     }
 
-    const filters = {
-      ...(parsed.data.status
-        ? { status: parsed.data.status as IncidentStatus }
-        : {}),
-      ...(parsed.data.severity
-        ? { severity: parsed.data.severity as IncidentSeverity }
-        : {}),
-      ...(parsed.data.componentRef
-        ? { componentRef: parsed.data.componentRef }
-        : {}),
-      ...(parsed.data.assigneeRef
-        ? { assigneeRef: parsed.data.assigneeRef }
-        : {}),
-      ...(parsed.data.limit ? { limit: parsed.data.limit } : {}),
-      offset: parsed.data.offset ?? 0,
-    };
-
-    res.json(await incidentStore.list(filters));
+    res.json(await incidentStore.list(toIncidentListFilters(parsed.data)));
   });
 
   router.patch(`${INCIDENTS_PATH}/:id`, async (req, res) => {
