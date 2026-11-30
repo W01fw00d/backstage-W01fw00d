@@ -1,26 +1,10 @@
-import {
-  mockCredentials,
-  startTestBackend,
-} from '@backstage/backend-test-utils';
+import { startTestBackend } from '@backstage/backend-test-utils';
 import { createServiceFactory } from '@backstage/backend-plugin-api';
 import { incidentsPlugin } from './plugin';
 import { incidentStoreServiceRef } from './services/IncidentStore';
 import request from 'supertest';
-import type { Incident } from './types';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
-
-const incident: Incident = {
-  id: '123',
-  componentRef: 'component:default/payments',
-  assigneeRef: null,
-  status: 'Open',
-  reporterRef: mockCredentials.user().principal.userEntityRef,
-  title: 'Payment requests failing',
-  description: 'Checkout requests return 500 responses.',
-  severity: 'High',
-  createdAt: '2026-11-30T18:00:00.000Z',
-  updatedAt: '2026-11-30T18:00:00.000Z',
-};
+import { mockIncident } from './testing/fixtures';
 
 describe('plugin', () => {
   it('creates, lists, and updates incidents', async () => {
@@ -53,15 +37,15 @@ describe('plugin', () => {
           service: incidentStoreServiceRef,
           deps: {},
           factory: () => ({
-            create: jest.fn().mockResolvedValue(incident),
+            create: jest.fn().mockResolvedValue(mockIncident),
             list: jest.fn().mockResolvedValue({
-              items: [incident],
+              items: [mockIncident],
               total: 1,
               limit: 50,
               offset: 0,
             }),
             update: jest.fn().mockResolvedValue({
-              ...incident,
+              ...mockIncident,
               assigneeRef: 'user:default/bob',
             }),
           }),
@@ -76,12 +60,12 @@ describe('plugin', () => {
       severity: 'High',
     });
     expect(createRes.status).toBe(201);
-    expect(createRes.body).toEqual(incident);
+    expect(createRes.body).toEqual(mockIncident);
 
     await request(server)
       .get('/api/incidents/incidents')
       .expect(200, {
-        items: [incident],
+        items: [mockIncident],
         total: 1,
         limit: 50,
         offset: 0,

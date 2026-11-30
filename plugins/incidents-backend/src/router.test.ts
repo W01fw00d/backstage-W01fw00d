@@ -8,21 +8,8 @@ import request from 'supertest';
 
 import { createRouter } from './router';
 import { incidentStoreServiceRef } from './services/IncidentStore';
-import type { Incident } from './types';
+import { mockIncident } from './testing/fixtures';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
-
-const mockIncident: Incident = {
-  id: '123',
-  componentRef: 'component:default/payments',
-  assigneeRef: null,
-  status: 'Open',
-  reporterRef: mockCredentials.user().principal.userEntityRef,
-  title: 'Payment requests failing',
-  description: 'Checkout requests return 500 responses.',
-  severity: 'High',
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
 
 describe('createRouter', () => {
   let app: express.Express;
