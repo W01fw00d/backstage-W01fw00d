@@ -76,17 +76,16 @@ export class IncidentStore {
     const offset = Math.max(filters.offset ?? 0, 0);
     let query = this.db<Incident>(INCIDENTS_TABLE_NAME);
 
-    if (filters.status) {
-      query = query.where('status', filters.status);
-    }
-    if (filters.severity) {
-      query = query.where('severity', filters.severity);
-    }
-    if (filters.componentRef) {
-      query = query.where('componentRef', filters.componentRef);
-    }
-    if (filters.assigneeRef) {
-      query = query.where('assigneeRef', filters.assigneeRef);
+    const whereFilters = [
+      ['status', filters.status],
+      ['severity', filters.severity],
+      ['componentRef', filters.componentRef],
+      ['assigneeRef', filters.assigneeRef],
+    ] as const;
+    for (const [column, value] of whereFilters) {
+      if (value) {
+        query = query.where(column, value);
+      }
     }
 
     const countRow = await query.clone().clearSelect().count<{ count: number }>(
